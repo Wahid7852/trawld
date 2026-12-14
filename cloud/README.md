@@ -22,6 +22,7 @@ Required environment variables:
 MONGODB_URI=mongodb+srv://...
 DATABASE_NAME=trawld
 PUBLIC_CLOUD_URL=https://trawld-dashboard.vercel.app
+TRAWLD_ADMIN_TOKEN=replace-with-a-long-random-token
 ```
 
 Optional:
@@ -104,7 +105,12 @@ POST /alerts/:id/remediate
 POST /scan-machine/:id
 POST /scan-project/:id
 POST /ingest-now
+POST /api/admin/flush
 ```
+
+The destructive `POST /api/admin/flush` endpoint requires an
+`Authorization: Bearer <TRAWLD_ADMIN_TOKEN>` header. It returns `503` when
+the token is not configured and `401` for an invalid token.
 
 ## Performance
 

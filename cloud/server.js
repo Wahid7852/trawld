@@ -25,6 +25,7 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const PUBLIC_INDEX = path.join(PUBLIC_DIR, "index.html");
 const PUBLIC_CLOUD_URL = process.env.PUBLIC_CLOUD_URL || `http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`;
 const OSV_QUERY_CACHE_TTL_MS = Number(process.env.OSV_QUERY_CACHE_TTL_MS || 24 * 60 * 60 * 1000);
+const ADMIN_TOKEN = process.env.TRAWLD_ADMIN_TOKEN || "";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -43,6 +44,28 @@ let stateLoadPromise = null;
 
 function wantsHtml(req) {
   return req.method === "GET" && (req.headers.accept || "").includes("text/html");
+}
+
+function requireAdminToken(req, res, next) {
+  if (!ADMIN_TOKEN) {
+    res.status(503).json({ error: "admin token is not configured" });
+    return;
+  }
+
+  const authorization = req.headers.authorization || "";
+  const provided = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const expectedBuffer = Buffer.from(ADMIN_TOKEN);
+  const providedBuffer = Buffer.from(provided);
+
+  if (
+    providedBuffer.length !== expectedBuffer.length ||
+    !crypto.timingSafeEqual(providedBuffer, expectedBuffer)
+  ) {
+    res.status(401).json({ error: "admin authentication required" });
+    return;
+  }
+
+  next();
 }
 
 const state = {
@@ -1403,7 +1426,7 @@ app.post("/check-package", async (req, res) => {
   res.json({ ok: true, vulnerabilities_found: total });
 });
 
-app.post("/api/admin/flush", async (req, res) => {
+app.post("/api/admin/flush", requireAdminToken, async (req, res) => {
   // Wipe everything from MongoDB and reset in-memory state
   // Optional: pass { keep_machine_id: "uuid" } to preserve one machine
   const keepId = req.body?.keep_machine_id || null;
